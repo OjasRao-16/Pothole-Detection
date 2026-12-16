@@ -3,4 +3,7 @@ __pycache__/
 *.pyc
 data/raw/
 data/processed/
+data/reports.db*
 venv/
+runs/
+app/static/captures/
