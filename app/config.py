@@ -9,15 +9,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 def _resolve_default_model() -> Path:
     candidates = [
-        BASE_DIR / "artifacts" / "training" / "best.onnx",
         BASE_DIR / "artifacts" / "training" / "best.pt",
-        BASE_DIR / "models" / "best.onnx",
+        BASE_DIR / "artifacts" / "training" / "best.onnx",
         BASE_DIR / "models" / "best.pt",
+        BASE_DIR / "models" / "best.onnx",
     ]
     for path in candidates:
         if path.exists():
             return path
-    return candidates[1]
+    return candidates[0]
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class Settings:
     captures_dir: Path = Path(
         os.getenv("CAPTURES_DIR", str(BASE_DIR / "app" / "static" / "captures"))
     )
-    imgsz: int = int(os.getenv("IMGSZ", "640"))
+    imgsz: int = int(os.getenv("IMGSZ", "416"))
     conf_threshold: float = float(os.getenv("CONF_THRESHOLD", "0.30"))
     dedup_distance_m: float = float(os.getenv("DEDUP_DISTANCE_METERS", "10.0"))
     dedup_cooldown_s: float = float(os.getenv("DEDUP_COOLDOWN_SECONDS", "20.0"))

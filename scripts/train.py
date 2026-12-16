@@ -62,7 +62,7 @@ def main():
     if args.epochs < 50 and not args.allow_short:
         raise ValueError("Assignment requires at least 50 epochs. Pass --allow-short only for smoke tests.")
 
-    run_dir = args.project / args.name
+    run_dir = args.project.resolve() / args.name
     resolved_yaml = resolve_data_yaml(args.data, run_dir)
     custom_augs = build_albumentations()
 
@@ -75,7 +75,7 @@ def main():
         patience=args.patience,
         device=args.device,
         workers=args.workers,
-        project=str(args.project),
+        project=str(args.project.resolve()),
         name=args.name,
         exist_ok=True,
         # Road-walking geometric & lighting augmentations
@@ -96,10 +96,11 @@ def main():
         train_kwargs["augmentations"] = custom_augs
 
     model.train(**train_kwargs)
+    actual_run_dir = Path(getattr(model.trainer, "save_dir", run_dir))
 
-    best_weights = run_dir / "weights" / "best.pt"
+    best_weights = actual_run_dir / "weights" / "best.pt"
     if not best_weights.exists():
-        best_weights = run_dir / "weights" / "last.pt"
+        best_weights = actual_run_dir / "weights" / "last.pt"
 
     onnx_path = None
     if not args.no_onnx:
@@ -107,7 +108,7 @@ def main():
         exported = best_model.export(format="onnx", imgsz=args.imgsz, simplify=True)
         onnx_path = Path(exported)
 
-    epochs_done = count_completed_epochs(run_dir / "results.csv")
+    epochs_done = count_completed_epochs(actual_run_dir / "results.csv")
     stop_reason = (
         f"Completed all {args.epochs} epochs"
         if epochs_done >= args.epochs
@@ -128,7 +129,7 @@ def main():
     summary = evaluate_and_export(
         weights_path=best_weights,
         data_yaml=args.data,
-        run_dir=run_dir,
+        run_dir=actual_run_dir,
         artifacts_dir=args.artifacts_dir,
         imgsz=args.imgsz,
         device=args.device,

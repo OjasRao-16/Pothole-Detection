@@ -101,16 +101,20 @@ python -m unittest discover -s tests -v
 
 ---
 
-## Model Results (Held-Out Test Set)
-> Run `scripts/train.py` on Colab/Kaggle GPU and paste the verified numbers from `artifacts/training/training_report.md`:
+## Model Results (Held-Out Test Set — 154 Images)
+Trained for **65 epochs** on a Google Colab **Tesla T4 GPU** (`yolov8s-seg.pt` COCO-pretrained, `imgsz=640`, batch `16`, Albumentations `MotionBlur` + `RandomBrightnessContrast` + `CLAHE` + `ImageCompression` + YOLO flip/mosaic/scale). See [artifacts/training/training_report.md](artifacts/training/training_report.md) for full details.
 
 | Class | Mask mAP@50 | Mask mAP@50-95 | Precision | Recall |
 |---|---:|---:|---:|---:|
-| `pothole` | *Pending GPU run* | *Pending GPU run* | *Pending GPU run* | *Pending GPU run* |
-| `crack` | *Pending GPU run* | *Pending GPU run* | *Pending GPU run* | *Pending GPU run* |
-| **Mean** | *Pending GPU run* | *Pending GPU run* | *Pending GPU run* | *Pending GPU run* |
+| `pothole` | **81.77%** | 45.81% | 78.41% | 66.93% |
+| `crack` | **82.40%** | 51.78% | 90.89% | 75.00% |
+| **All Classes (Mean)** | **82.08%** | **48.79%** | **84.65%** | **70.97%** |
 
-- **Inference Speed:** *Pending benchmark on deployment target*
+- **Inference Speed (Measured):**
+  - **Tesla T4 GPU (`best.pt`, `imgsz=640`):** 14.91 ms/image (**67.08 FPS**)
+  - **CPU (`best.pt`, `imgsz=416` live stream default):** 101.2 ms/image (**9.88 FPS**)
+  - **CPU (`best.pt`, `imgsz=640`):** 206.7 ms/image (**4.84 FPS**)
+  - **CPU (`best.onnx`, `imgsz=640`):** 440.61 ms/image (**2.27 FPS**)
 
 ---
 

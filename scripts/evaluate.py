@@ -21,7 +21,7 @@ def resolve_data_yaml(data_yaml: Path, out_dir: Path) -> Path:
         cfg["path"] = dataset_root.as_posix()
     out_dir.mkdir(parents=True, exist_ok=True)
     resolved_path = out_dir / "resolved_data.yaml"
-    YAML.dump(cfg, resolved_path)
+    YAML.save(resolved_path, cfg)
     return resolved_path
 
 
@@ -208,10 +208,11 @@ def evaluate_and_export(
         imgsz=imgsz,
         device=device,
         plots=True,
-        project=str(artifacts_dir),
+        project=str(artifacts_dir.resolve()),
         name="test_eval",
         exist_ok=True,
     )
+    eval_dir = Path(getattr(test_metrics, "save_dir", artifacts_dir / "test_eval"))
 
     summary = _extract_metrics_summary(test_metrics, model.names)
     summary["fps_pytorch"] = benchmark_fps(model, test_images, imgsz=imgsz, device=device)
@@ -229,7 +230,7 @@ def evaluate_and_export(
     if onnx_path and onnx_path.exists():
         shutil.copy2(onnx_path, artifacts_dir / "best.onnx")
 
-    source_dirs = [d for d in (run_dir, artifacts_dir / "test_eval") if d and d.exists()]
+    source_dirs = [d for d in (run_dir, eval_dir) if d and d.exists()]
     for filename, target_name in [
         ("results.png", "results.png"),
         ("confusion_matrix.png", "confusion_matrix.png"),
