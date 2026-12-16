@@ -2,29 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RoadGuard AI — Real-Time Pothole & Crack Segmentation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <title>RoadGuard AI — Smart Road Inspection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <div class="ambient-glow"></div>
+
   <header class="topbar">
     <div class="brand">
-      <div class="brand-dot"></div>
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M4 19L8 5h8l4 14" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M12 7v3m0 4v3" stroke-linecap="round" />
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" opacity="0.3" />
+        </svg>
+      </div>
       <div>
-        <h1>RoadGuard AI</h1>
-        <span class="subtitle">YOLOv8s-seg Road Inspection</span>
+        <div class="brand-title-row">
+          <h1>RoadGuard AI</h1>
+          <span class="model-tag">YOLOv8s-seg</span>
+        </div>
+        <span class="subtitle">Real-Time Pavement Segmentation &amp; GIS Telemetry</span>
       </div>
     </div>
 
-    <nav class="nav-tabs" role="tablist">
-      <button class="tab-btn active" data-tab="dashboard">Map Dashboard</button>
-      <button class="tab-btn" data-tab="scanner">Live Scanner</button>
-      <button class="tab-btn" data-tab="upload">Image Predict</button>
+    <nav class="nav-tabs desktop-nav" role="tablist" aria-label="Primary views">
+      <button class="tab-btn active" data-tab="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15m6-12v15"/></svg>
+        <span>Map Dashboard</span>
+      </button>
+      <button class="tab-btn" data-tab="scanner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>Live Scanner</span>
+      </button>
+      <button class="tab-btn" data-tab="upload">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Image Predict</span>
+      </button>
     </nav>
 
     <div class="status-cluster">
-      <span id="ws-badge" class="pill pill-warn">Connecting...</span>
+      <span id="ws-badge" class="pill pill-warn"><i class="pulse-dot"></i>Connecting</span>
       <span id="model-badge" class="pill pill-muted">Model: Checking</span>
       <button id="sync-offline-btn" class="pill pill-accent hidden" title="Sync queued offline reports">
         Sync Offline (<span id="offline-count">0</span>)
@@ -36,34 +60,49 @@
     <!-- TAB 1: REAL-TIME MAP DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel active">
       <div class="kpi-grid">
-        <div class="kpi-card">
-          <span class="kpi-label">Total Defects</span>
+        <div class="kpi-card glass">
+          <div class="kpi-head">
+            <span class="kpi-label">Total Defects</span>
+            <span class="kpi-icon kpi-icon-blue"></span>
+          </div>
           <strong id="kpi-total" class="kpi-value">0</strong>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Potholes</span>
+        <div class="kpi-card glass">
+          <div class="kpi-head">
+            <span class="kpi-label">Potholes</span>
+            <span class="kpi-icon kpi-icon-red"></span>
+          </div>
           <strong id="kpi-pothole" class="kpi-value text-red">0</strong>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Cracks</span>
+        <div class="kpi-card glass">
+          <div class="kpi-head">
+            <span class="kpi-label">Cracks</span>
+            <span class="kpi-icon kpi-icon-amber"></span>
+          </div>
           <strong id="kpi-crack" class="kpi-value text-amber">0</strong>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Severe Alerts</span>
+        <div class="kpi-card glass">
+          <div class="kpi-head">
+            <span class="kpi-label">Severe Alerts</span>
+            <span class="kpi-icon kpi-icon-rose"></span>
+          </div>
           <strong id="kpi-severe" class="kpi-value text-red">0</strong>
         </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Road Health Index</span>
+        <div class="kpi-card glass kpi-health-card">
+          <div class="kpi-head">
+            <span class="kpi-label">Road Health Index</span>
+          </div>
           <strong id="kpi-health" class="kpi-value text-green">100 / 100</strong>
+          <div class="health-bar-track"><div id="health-bar-fill" class="health-bar-fill" style="width:100%"></div></div>
         </div>
       </div>
 
-      <div class="toolbar">
+      <div class="toolbar glass">
         <div class="filters">
           <select id="filter-class" aria-label="Filter by class">
             <option value="all">All Classes</option>
-            <option value="pothole">Potholes</option>
-            <option value="crack">Cracks</option>
+            <option value="pothole">Potholes Only</option>
+            <option value="crack">Cracks Only</option>
           </select>
           <select id="filter-severity" aria-label="Filter by severity">
             <option value="all">All Severities</option>
@@ -76,29 +115,44 @@
             <span>Road Health Zones</span>
           </label>
         </div>
+
+        <div class="severity-strip" id="severity-strip" title="Minor / Moderate / Severe ratio">
+          <div class="sev-seg seg-minor" style="width:0%"></div>
+          <div class="sev-seg seg-moderate" style="width:0%"></div>
+          <div class="sev-seg seg-severe" style="width:0%"></div>
+        </div>
+
         <div class="actions">
-          <a href="/api/reports/export/geojson" class="btn btn-secondary">Export GeoJSON</a>
-          <a href="/api/reports/export/csv" class="btn btn-secondary">Export CSV</a>
+          <a href="/api/reports/export/geojson" class="btn btn-secondary btn-sm">Export GeoJSON</a>
+          <a href="/api/reports/export/csv" class="btn btn-secondary btn-sm">Export CSV</a>
         </div>
       </div>
 
       <div class="dashboard-split">
-        <div class="map-wrap">
+        <div class="map-wrap glass">
           <div id="map"></div>
-          <div class="map-legend">
+          <div class="map-style-switcher" role="group" aria-label="Map style">
+            <button class="map-style-btn active" data-style="dark">Dark</button>
+            <button class="map-style-btn" data-style="street">Street</button>
+            <button class="map-style-btn" data-style="satellite">Satellite</button>
+          </div>
+          <div class="map-legend glass">
             <span><i class="dot dot-minor"></i> Minor</span>
             <span><i class="dot dot-moderate"></i> Moderate</span>
             <span><i class="dot dot-severe"></i> Severe</span>
           </div>
         </div>
 
-        <aside class="feed-panel">
+        <aside class="feed-panel glass">
           <div class="feed-header">
             <h2>Live Incident Feed</h2>
-            <span id="feed-count" class="muted">0 shown</span>
+            <span id="feed-count" class="badge-count">0</span>
           </div>
           <div id="reports-feed" class="feed-list">
-            <p class="empty-state">No detections yet. Start the Live Scanner or upload a road photo.</p>
+            <div class="empty-state">
+              <p>No detections recorded yet.</p>
+              <span>Switch to <strong>Live Scanner</strong> on your phone or run an <strong>Image Predict</strong> test.</span>
+            </div>
           </div>
         </aside>
       </div>
@@ -107,50 +161,67 @@
     <!-- TAB 2: LIVE PHONE CAMERA SCANNER -->
     <section id="tab-scanner" class="tab-panel">
       <div class="scanner-grid">
-        <div class="camera-card">
+        <div class="camera-card glass">
           <div class="viewport-box">
             <video id="cam-video" autoplay playsinline muted></video>
             <canvas id="cam-overlay"></canvas>
+
             <div class="hud-top">
-              <span id="hud-fps" class="hud-chip">FPS: 0.0</span>
-              <span id="hud-ms" class="hud-chip">Latency: -- ms</span>
-              <span id="hud-gps" class="hud-chip">GPS: Acquiring...</span>
+              <span id="hud-fps" class="hud-chip mono">FPS 0.0</span>
+              <span id="hud-ms" class="hud-chip mono">-- ms</span>
+              <span id="hud-walk" class="hud-chip mono">Walk 0 m</span>
+              <span id="hud-gps" class="hud-chip mono">GPS: Acquiring...</span>
             </div>
+
             <div id="hud-dedup" class="hud-bottom hidden"></div>
           </div>
 
           <div class="scanner-controls">
-            <button id="btn-start-cam" class="btn btn-primary">Start Live Camera</button>
-            <button id="btn-stop-cam" class="btn btn-danger hidden">Stop Camera</button>
-            <button id="btn-offline-snap" class="btn btn-secondary">Save Offline Snapshot</button>
+            <button id="btn-start-cam" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Start Live Camera
+            </button>
+            <button id="btn-stop-cam" class="btn btn-danger btn-lg hidden">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg>
+              Stop Camera
+            </button>
+            <button id="btn-offline-snap" class="btn btn-secondary btn-lg">
+              Save Offline Snapshot
+            </button>
           </div>
         </div>
 
         <div class="scanner-sidebar">
-          <div class="panel-box">
-            <h3>Scanner Settings</h3>
+          <div class="panel-box glass">
+            <div class="panel-title-row">
+              <h3>Walk Telemetry &amp; Controls</h3>
+              <span id="session-det-count" class="badge-count">0 reported</span>
+            </div>
             <label class="control-row">
               <span>Auto-Report with GPS</span>
-              <input type="checkbox" id="opt-auto-report" checked />
+              <input type="checkbox" id="opt-auto-report" class="switch" checked />
             </label>
             <label class="control-row">
               <span>Blur Faces &amp; Plates (Privacy)</span>
-              <input type="checkbox" id="opt-blur" checked />
+              <input type="checkbox" id="opt-blur" class="switch" checked />
             </label>
             <label class="control-row">
-              <span>Simulate GPS Walk (Desktop Test)</span>
-              <input type="checkbox" id="opt-sim-gps" />
+              <span>Simulate GPS Walk (Desktop)</span>
+              <input type="checkbox" id="opt-sim-gps" class="switch" />
             </label>
             <label class="control-stack">
-              <span>Confidence Threshold: <strong id="conf-val">0.30</strong></span>
+              <div class="slider-head">
+                <span>Confidence Threshold</span>
+                <strong id="conf-val" class="mono">0.30</strong>
+              </div>
               <input type="range" id="opt-conf" min="0.15" max="0.80" step="0.05" value="0.30" />
             </label>
           </div>
 
-          <div class="panel-box">
-            <h3>Live Session Log</h3>
+          <div class="panel-box glass">
+            <h3>Live Detection &amp; Dedup Log</h3>
             <div id="scanner-log" class="session-log">
-              <p class="muted">Tap "Start Live Camera" on your phone while walking to stream frames at &ge;5 FPS.</p>
+              <p class="muted">Tap <strong>Start Live Camera</strong> while walking to stream frames at &ge;5 FPS with live GPS pinning and automatic deduplication.</p>
             </div>
           </div>
         </div>
@@ -160,38 +231,66 @@
     <!-- TAB 3: STATIC IMAGE UPLOAD & /predict TESTER -->
     <section id="tab-upload" class="tab-panel">
       <div class="upload-grid">
-        <form id="upload-form" class="panel-box">
-          <h3>Upload Road Image (<code>POST /predict</code>)</h3>
-          <input type="file" id="upload-file" accept="image/*" required />
+        <form id="upload-form" class="panel-box glass">
+          <h3>Inspect Road Photo <code class="mono">POST /predict</code></h3>
+          <label class="dropzone" for="upload-file">
+            <input type="file" id="upload-file" accept="image/*" required />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <strong id="dropzone-label">Choose a road photo (JPG / PNG)</strong>
+            <span class="muted">Runs YOLOv8s-seg segmentation &amp; severity scoring</span>
+          </label>
+
           <div class="coord-row">
             <label>Latitude <input type="number" step="any" id="upload-lat" placeholder="21.1458" /></label>
             <label>Longitude <input type="number" step="any" id="upload-lon" placeholder="79.0882" /></label>
           </div>
+
           <label class="control-row">
             <span>Publish detection to live map</span>
-            <input type="checkbox" id="upload-save" checked />
+            <input type="checkbox" id="upload-save" class="switch" checked />
           </label>
           <label class="control-row">
             <span>Blur faces &amp; license plates</span>
-            <input type="checkbox" id="upload-blur" checked />
+            <input type="checkbox" id="upload-blur" class="switch" checked />
           </label>
-          <button type="submit" class="btn btn-primary" id="btn-predict">Run Segmentation</button>
+
+          <button type="submit" class="btn btn-primary btn-lg" id="btn-predict">Run Segmentation</button>
         </form>
 
-        <div class="panel-box result-box">
-          <h3>Predicted Segmentation Masks</h3>
-          <div id="upload-preview-wrap" class="preview-empty">
-            <p class="muted">Upload an image to view predicted pothole/crack masks, confidence, and severity.</p>
+        <div class="panel-box glass result-box">
+          <div class="panel-title-row">
+            <h3>Predicted Segmentation Masks</h3>
+            <span id="upload-perf" class="muted mono"></span>
           </div>
+          <div id="upload-preview-wrap" class="preview-empty">
+            <p class="muted">Upload a photo to visualize segmentation polygons, per-instance confidence, and severity classification.</p>
+          </div>
+          <div id="upload-det-chips" class="det-chips hidden"></div>
           <pre id="upload-json" class="json-box hidden"></pre>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- STICKY MOBILE BOTTOM NAV -->
+  <nav class="mobile-bottom-nav" role="tablist" aria-label="Mobile navigation">
+    <button class="tab-btn active" data-tab="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15m6-12v15"/></svg>
+      <span>Map</span>
+    </button>
+    <button class="tab-btn" data-tab="scanner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span>Live Scan</span>
+    </button>
+    <button class="tab-btn" data-tab="upload">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>Predict</span>
+    </button>
+  </nav>
+
   <!-- PIN INSPECTION MODAL -->
   <div id="report-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-card">
+    <div class="modal-card glass">
       <button id="modal-close" class="modal-close" aria-label="Close">&times;</button>
       <img id="modal-img" src="" alt="Detected road defect with mask" />
       <div id="modal-body" class="modal-body"></div>

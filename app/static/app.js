@@ -1,11 +1,27 @@
 const OFFLINE_KEY = "roadguard_offline_queue_v1";
 
+const MAP_TILES = {
+  dark: {
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    attr: "&copy; OpenStreetMap &copy; CARTO",
+  },
+  street: {
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attr: "&copy; OpenStreetMap contributors",
+  },
+  satellite: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attr: "Tiles &copy; Esri",
+  },
+};
+
 const state = {
   reports: [],
   stats: null,
   markers: new Map(),
   zoneLayers: [],
   map: null,
+  tileLayer: null,
   wsDash: null,
   wsDetect: null,
   stream: null,
@@ -14,6 +30,9 @@ const state = {
   frameTimer: null,
   fpsWindow: [],
   gps: { lat: null, lon: null, accuracy: null },
+  walkPrev: null,
+  walkMeters: 0,
+  sessionReported: 0,
   simStep: 0,
   gpsWatchId: null,
 };
@@ -21,6 +40,17 @@ const state = {
 function wsUrl(path) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${location.host}${path}`;
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function showToast(message) {
@@ -34,8 +64,8 @@ function showToast(message) {
 
 function severityColor(sev) {
   if (sev === "severe") return "#ef4444";
-  if (sev === "moderate") return "#f59e0b";
-  return "#10b981";
+  if (sev === "moderate") return "#fbbf24";
+  return "#34d399";
 }
 
 function formatTime(iso) {
@@ -46,27 +76,41 @@ function formatTime(iso) {
   }
 }
 
-/* ---------------- TABS ---------------- */
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-    if (btn.dataset.tab === "dashboard" && state.map) {
-      setTimeout(() => state.map.invalidateSize(), 120);
-    }
+/* ---------------- SYNCHRONIZED DESKTOP + MOBILE TABS ---------------- */
+function switchTab(tabName) {
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tabName);
   });
+  document.querySelectorAll(".tab-panel").forEach((p) => {
+    p.classList.toggle("active", p.id === `tab-${tabName}`);
+  });
+  if (tabName === "dashboard" && state.map) {
+    setTimeout(() => state.map.invalidateSize(), 120);
+  }
+}
+
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-/* ---------------- MAP & DASHBOARD ---------------- */
-function initMap() {
-  state.map = L.map("map").setView([21.1458, 79.0882], 14);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(state.map);
+/* ---------------- MAP & LAYER SWITCHER ---------------- */
+function setMapStyle(styleKey) {
+  const cfg = MAP_TILES[styleKey] || MAP_TILES.dark;
+  if (state.tileLayer) state.tileLayer.remove();
+  state.tileLayer = L.tileLayer(cfg.url, { maxZoom: 19, attribution: cfg.attr }).addTo(state.map);
+  document.querySelectorAll(".map-style-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.style === styleKey);
+  });
 }
+
+function initMap() {
+  state.map = L.map("map", { zoomControl: true }).setView([21.1458, 79.0882], 14);
+  setMapStyle("dark");
+}
+
+document.querySelectorAll(".map-style-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setMapStyle(btn.dataset.style));
+});
 
 function renderKPIs(stats) {
   if (!stats) return;
@@ -74,10 +118,21 @@ function renderKPIs(stats) {
   document.getElementById("kpi-pothole").textContent = stats.pothole ?? 0;
   document.getElementById("kpi-crack").textContent = stats.crack ?? 0;
   document.getElementById("kpi-severe").textContent = stats.severe ?? 0;
-  const h = stats.road_health || { index: 100, color: "#10b981" };
+
+  const h = stats.road_health || { index: 100, tier: "Good", color: "#34d399" };
   const healthEl = document.getElementById("kpi-health");
   healthEl.textContent = `${h.index} / 100 (${h.tier || "Good"})`;
   healthEl.style.color = h.color;
+
+  const bar = document.getElementById("health-bar-fill");
+  bar.style.width = `${Math.max(0, Math.min(100, h.index))}%`;
+  bar.style.background = h.color;
+
+  const total = Math.max(stats.total || 0, 1);
+  const strip = document.getElementById("severity-strip");
+  strip.querySelector(".seg-minor").style.width = `${((stats.minor || 0) / total) * 100}%`;
+  strip.querySelector(".seg-moderate").style.width = `${((stats.moderate || 0) / total) * 100}%`;
+  strip.querySelector(".seg-severe").style.width = `${((stats.severe || 0) / total) * 100}%`;
 }
 
 function renderRoadZones(stats) {
@@ -90,7 +145,7 @@ function renderRoadZones(stats) {
       radius: 45,
       color: z.health.color,
       fillColor: z.health.color,
-      fillOpacity: 0.2,
+      fillOpacity: 0.22,
       weight: 1.5,
     }).bindTooltip(`Road Zone: ${z.health.tier} (${z.health.index}/100) • ${z.count} defects`);
     circle.addTo(state.map);
@@ -117,11 +172,11 @@ function renderMapAndFeed() {
   for (const r of items) {
     if (r.latitude == null || r.longitude == null) continue;
     const marker = L.circleMarker([r.latitude, r.longitude], {
-      radius: r.severity === "severe" ? 9 : 7,
-      color: "#ffffff",
-      weight: 1.5,
+      radius: r.severity === "severe" ? 10 : 7.5,
+      color: "#0f172a",
+      weight: 2,
       fillColor: severityColor(r.severity),
-      fillOpacity: 0.92,
+      fillOpacity: 0.95,
     });
     marker.on("click", () => openReportModal(r));
     marker.addTo(state.map);
@@ -129,15 +184,15 @@ function renderMapAndFeed() {
     bounds.push([r.latitude, r.longitude]);
   }
 
-  if (bounds.length > 0 && state.markers.size === bounds.length && !state.mapFocusedOnce) {
+  if (bounds.length > 0 && !state.mapFocusedOnce) {
     state.map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
     state.mapFocusedOnce = true;
   }
 
   const feed = document.getElementById("reports-feed");
-  document.getElementById("feed-count").textContent = `${items.length} shown`;
+  document.getElementById("feed-count").textContent = `${items.length}`;
   if (items.length === 0) {
-    feed.innerHTML = `<p class="empty-state">No matching detections yet.</p>`;
+    feed.innerHTML = `<div class="empty-state"><p>No matching detections yet.</p><span>Use <strong>Live Scanner</strong> or <strong>Image Predict</strong> to log road defects.</span></div>`;
     return;
   }
 
@@ -152,8 +207,8 @@ function renderMapAndFeed() {
           <strong>${r.class_name.toUpperCase()}</strong>
           <span class="sev-badge sev-${r.severity}">${r.severity}</span>
         </div>
-        <span class="muted">Conf ${(r.confidence * 100).toFixed(0)}% • Area ${r.mask_area_pct}%</span>
-        <span class="muted">${r.latitude != null ? `${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}` : "No GPS"}</span>
+        <span class="muted mono">${(r.confidence * 100).toFixed(0)}% conf • ${r.mask_area_pct}% area</span>
+        <span class="muted mono">${r.latitude != null ? `${r.latitude.toFixed(5)}, ${r.longitude.toFixed(5)}` : "No GPS"}</span>
         <span class="muted">${formatTime(r.created_at)}</span>
       </div>
     `;
@@ -171,14 +226,16 @@ function openReportModal(r) {
   const modal = document.getElementById("report-modal");
   document.getElementById("modal-img").src = r.image_url || "";
   document.getElementById("modal-body").innerHTML = `
-    <div><strong>#${r.id} — ${r.class_name.toUpperCase()}</strong> <span class="sev-badge sev-${r.severity}">${r.severity}</span></div>
-    <div>Confidence: <strong>${(r.confidence * 100).toFixed(1)}%</strong> | Mask Area: <strong>${r.mask_area_pct}%</strong> | Score: <strong>${r.severity_score}/100</strong></div>
-    <div>GPS: <strong>${r.latitude != null ? `${r.latitude.toFixed(6)}, ${r.longitude.toFixed(6)}` : "Unavailable"}</strong></div>
-    <div>Recorded: <strong>${formatTime(r.created_at)}</strong> (${r.source})</div>
-    <div>Status: <strong>${r.status.toUpperCase()}</strong></div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>#${r.id} — ${r.class_name.toUpperCase()}</strong>
+      <span class="sev-badge sev-${r.severity}">${r.severity} (${r.severity_score}/100)</span>
+    </div>
+    <div class="muted mono">Conf: ${(r.confidence * 100).toFixed(1)}% | Mask Area: ${r.mask_area_pct}%</div>
+    <div class="muted mono">GPS: ${r.latitude != null ? `${r.latitude.toFixed(6)}, ${r.longitude.toFixed(6)}` : "Unavailable"}</div>
+    <div class="muted">Recorded: ${formatTime(r.created_at)} • Source: ${r.source} • Status: <strong>${r.status.toUpperCase()}</strong></div>
     <div style="display:flex; gap:8px; margin-top:6px;">
-      <button class="btn btn-secondary" onclick="updateReportStatus(${r.id}, 'verified')">Mark Verified</button>
-      <button class="btn btn-primary" onclick="updateReportStatus(${r.id}, 'resolved')">Mark Resolved</button>
+      <button class="btn btn-secondary" style="flex:1" onclick="updateReportStatus(${r.id}, 'verified')">Mark Verified</button>
+      <button class="btn btn-primary" style="flex:1" onclick="updateReportStatus(${r.id}, 'resolved')">Mark Resolved</button>
     </div>
   `;
   modal.classList.remove("hidden");
@@ -199,6 +256,9 @@ window.updateReportStatus = async function (id, status) {
 document.getElementById("modal-close").addEventListener("click", () => {
   document.getElementById("report-modal").classList.add("hidden");
 });
+document.getElementById("report-modal").addEventListener("click", (e) => {
+  if (e.target.id === "report-modal") e.target.classList.add("hidden");
+});
 
 document.getElementById("filter-class").addEventListener("change", renderMapAndFeed);
 document.getElementById("filter-severity").addEventListener("change", renderMapAndFeed);
@@ -212,7 +272,7 @@ function connectDashboardWS() {
 
   ws.onopen = () => {
     badge.className = "pill pill-ok";
-    badge.textContent = "Live Sync";
+    badge.innerHTML = `<i class="pulse-dot"></i>Live Sync`;
   };
 
   ws.onmessage = (evt) => {
@@ -223,7 +283,7 @@ function connectDashboardWS() {
     } else if (msg.type === "report_created") {
       state.reports.unshift(msg.report);
       state.stats = msg.stats;
-      showToast(`New ${msg.report.class_name} (${msg.report.severity}) pinned on map!`);
+      showToast(`New ${msg.report.class_name} (${msg.report.severity}) pinned on map`);
       if (msg.report.latitude != null && msg.report.longitude != null) {
         state.map.panTo([msg.report.latitude, msg.report.longitude]);
       }
@@ -238,7 +298,7 @@ function connectDashboardWS() {
 
   ws.onclose = () => {
     badge.className = "pill pill-warn";
-    badge.textContent = "Reconnecting...";
+    badge.innerHTML = `<i class="pulse-dot"></i>Reconnecting`;
     setTimeout(connectDashboardWS, 2500);
   };
 }
@@ -260,7 +320,21 @@ async function checkHealth() {
   }
 }
 
-/* ---------------- GPS & OFFLINE QUEUE ---------------- */
+/* ---------------- GPS, WALK DISTANCE & OFFLINE QUEUE ---------------- */
+function updateWalkDistance(lat, lon) {
+  if (lat == null || lon == null) return;
+  if (state.walkPrev) {
+    const stepM = haversineMeters(state.walkPrev.lat, state.walkPrev.lon, lat, lon);
+    if (stepM >= 1.5 && stepM <= 80) {
+      state.walkMeters += stepM;
+      state.walkPrev = { lat, lon };
+    }
+  } else {
+    state.walkPrev = { lat, lon };
+  }
+  document.getElementById("hud-walk").textContent = `Walk ${Math.round(state.walkMeters)} m`;
+}
+
 function startGPS() {
   const hud = document.getElementById("hud-gps");
   if (!("geolocation" in navigator)) {
@@ -273,9 +347,12 @@ function startGPS() {
       state.gps.lon = pos.coords.longitude;
       state.gps.accuracy = Math.round(pos.coords.accuracy);
       hud.textContent = `GPS: ${state.gps.lat.toFixed(5)}, ${state.gps.lon.toFixed(5)} (±${state.gps.accuracy}m)`;
+      if (pos.coords.accuracy <= 35) {
+        updateWalkDistance(state.gps.lat, state.gps.lon);
+      }
     },
     () => {
-      hud.textContent = "GPS: Permission needed / Unavailable";
+      hud.textContent = "GPS: Permission needed";
     },
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
   );
@@ -287,6 +364,7 @@ function activeCoords() {
     const lat = 21.1458 + state.simStep * 0.00012;
     const lon = 79.0882 + state.simStep * 0.00008;
     document.getElementById("hud-gps").textContent = `GPS (Sim): ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    updateWalkDistance(lat, lon);
     return { lat, lon, accuracy: 5 };
   }
   return state.gps;
@@ -351,7 +429,7 @@ function drawLiveOverlay(detections, imgW, imgH) {
   ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
   for (const det of detections || []) {
-    const color = det.class_name === "pothole" ? "#ef4444" : "#f59e0b";
+    const color = det.class_name === "pothole" ? "#ef4444" : "#fbbf24";
     if (det.polygon && det.polygon.length >= 3) {
       ctx.beginPath();
       det.polygon.forEach(([nx, ny], idx) => {
@@ -361,7 +439,7 @@ function drawLiveOverlay(detections, imgW, imgH) {
         else ctx.lineTo(px, py);
       });
       ctx.closePath();
-      ctx.fillStyle = det.class_name === "pothole" ? "rgba(239,68,68,0.34)" : "rgba(245,158,11,0.34)";
+      ctx.fillStyle = det.class_name === "pothole" ? "rgba(239,68,68,0.34)" : "rgba(251,191,36,0.34)";
       ctx.fill();
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = color;
@@ -378,7 +456,7 @@ function drawLiveOverlay(detections, imgW, imgH) {
     ctx.strokeRect(bx, by, (x2 - x1) * sx, (y2 - y1) * sy);
 
     const label = `${det.class_name} ${(det.confidence * 100).toFixed(0)}% [${det.severity.toUpperCase()}]`;
-    ctx.font = "bold 12px sans-serif";
+    ctx.font = "bold 12px Inter, sans-serif";
     const tw = ctx.measureText(label).width + 10;
     ctx.fillStyle = color;
     ctx.fillRect(bx, Math.max(0, by - 20), tw, 20);
@@ -394,8 +472,7 @@ function sendNextFrame() {
 
   captureCanvas.width = 480;
   captureCanvas.height = Math.round((videoEl.videoHeight / videoEl.videoWidth) * 480);
-  const cctx = captureCanvas.getContext("2d");
-  cctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+  captureCanvas.getContext("2d").drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
 
   const coords = activeCoords();
   state.inFlight = true;
@@ -423,6 +500,11 @@ document.getElementById("btn-start-cam").addEventListener("click", async () => {
       audio: false,
     });
     videoEl.srcObject = state.stream;
+    state.walkPrev = null;
+    state.walkMeters = 0;
+    state.sessionReported = 0;
+    document.getElementById("hud-walk").textContent = "Walk 0 m";
+    document.getElementById("session-det-count").textContent = "0 reported";
     startGPS();
 
     state.wsDetect = new WebSocket(wsUrl("/ws/detect"));
@@ -432,7 +514,7 @@ document.getElementById("btn-start-cam").addEventListener("click", async () => {
       document.getElementById("btn-start-cam").classList.add("hidden");
       document.getElementById("btn-stop-cam").classList.remove("hidden");
       appendScannerLog("Live stream started.");
-      state.frameTimer = setInterval(sendNextFrame, 60);
+      state.frameTimer = setInterval(sendNextFrame, 50);
     };
 
     state.wsDetect.onmessage = (evt) => {
@@ -446,13 +528,15 @@ document.getElementById("btn-start-cam").addEventListener("click", async () => {
       const now = performance.now();
       state.fpsWindow = state.fpsWindow.filter((t) => now - t <= 1000);
       state.fpsWindow.push(now);
-      document.getElementById("hud-fps").textContent = `FPS: ${state.fpsWindow.length.toFixed(1)}`;
-      document.getElementById("hud-ms").textContent = `Latency: ${data.inference_ms} ms`;
+      document.getElementById("hud-fps").textContent = `FPS ${state.fpsWindow.length.toFixed(1)}`;
+      document.getElementById("hud-ms").textContent = `${data.inference_ms} ms`;
 
       drawLiveOverlay(data.detections, data.image_width, data.image_height);
 
       const dedupBanner = document.getElementById("hud-dedup");
       if (data.report_event) {
+        state.sessionReported += 1;
+        document.getElementById("session-det-count").textContent = `${state.sessionReported} reported`;
         dedupBanner.classList.remove("hidden");
         dedupBanner.textContent = `Reported #${data.report_event.id}: ${data.report_event.class_name} (${data.report_event.severity})`;
         appendScannerLog(`Reported #${data.report_event.id} ${data.report_event.class_name} [${data.report_event.severity}]`);
@@ -480,7 +564,7 @@ document.getElementById("btn-stop-cam").addEventListener("click", () => {
   ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
   document.getElementById("btn-start-cam").classList.remove("hidden");
   document.getElementById("btn-stop-cam").classList.add("hidden");
-  appendScannerLog("Live camera stopped.");
+  appendScannerLog(`Stopped (${Math.round(state.walkMeters)}m walked, ${state.sessionReported} reported).`);
 });
 
 document.getElementById("btn-offline-snap").addEventListener("click", () => {
@@ -507,6 +591,11 @@ document.getElementById("btn-offline-snap").addEventListener("click", () => {
 });
 
 /* ---------------- IMAGE UPLOAD (/predict) ---------------- */
+document.getElementById("upload-file").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  document.getElementById("dropzone-label").textContent = f ? f.name : "Choose a road photo (JPG / PNG)";
+});
+
 document.getElementById("upload-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const fileInput = document.getElementById("upload-file");
@@ -523,7 +612,7 @@ document.getElementById("upload-form").addEventListener("submit", async (e) => {
 
   const btn = document.getElementById("btn-predict");
   btn.disabled = true;
-  btn.textContent = "Running...";
+  btn.textContent = "Segmenting...";
   try {
     const res = await fetch("/predict", { method: "POST", body: form });
     const data = await res.json();
@@ -531,8 +620,21 @@ document.getElementById("upload-form").addEventListener("submit", async (e) => {
       showToast(data.detail || "Prediction failed");
       return;
     }
-    const wrap = document.getElementById("upload-preview-wrap");
-    wrap.innerHTML = `<img src="data:image/jpeg;base64,${data.annotated_image_base64}" alt="Predicted masks" />`;
+
+    document.getElementById("upload-perf").textContent = `${data.inference_ms} ms (${data.fps_estimate} FPS)`;
+    document.getElementById("upload-preview-wrap").innerHTML =
+      `<img src="data:image/jpeg;base64,${data.annotated_image_base64}" alt="Predicted masks" />`;
+
+    const chips = document.getElementById("upload-det-chips");
+    chips.innerHTML = "";
+    for (const d of data.detections || []) {
+      const chip = document.createElement("span");
+      chip.className = "det-chip";
+      chip.innerHTML = `<strong>${d.class_name}</strong> ${(d.confidence * 100).toFixed(0)}% • <span class="sev-badge sev-${d.severity}">${d.severity}</span>`;
+      chips.appendChild(chip);
+    }
+    chips.classList.toggle("hidden", (data.detections || []).length === 0);
+
     const jsonBox = document.getElementById("upload-json");
     const { annotated_image_base64, ...summary } = data;
     jsonBox.textContent = JSON.stringify(summary, null, 2);

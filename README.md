@@ -1,3 +1,12 @@
+---
+title: RoadGuard AI
+emoji: 🛣️
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+---
+
 # RoadGuard AI — Real-Time Pothole & Crack Segmentation
 
 End-to-end computer vision & geospatial road-inspection system powered by **YOLOv8s-seg**, **FastAPI**, **WebSockets**, **ONNX**, and **Leaflet**.

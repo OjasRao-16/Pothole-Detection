@@ -166,6 +166,11 @@ async def serve_dashboard():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(status_code=204)
+
+
 @app.get("/health")
 async def health():
     stats = store.get_summary_stats()
