@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: roadguard-ai
+    env: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: CONF_THRESHOLD
+        value: "0.30"
+      - key: DEDUP_DISTANCE_METERS
+        value: "10.0"
+      - key: DEDUP_COOLDOWN_SECONDS
+        value: "20.0"

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RoadGuard AI — Real-Time Pothole & Crack Segmentation</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>RoadGuard AI</h1>
+        <span class="subtitle">YOLOv8s-seg Road Inspection</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="dashboard">Map Dashboard</button>
+      <button class="tab-btn" data-tab="scanner">Live Scanner</button>
+      <button class="tab-btn" data-tab="upload">Image Predict</button>
+    </nav>
+
+    <div class="status-cluster">
+      <span id="ws-badge" class="pill pill-warn">Connecting...</span>
+      <span id="model-badge" class="pill pill-muted">Model: Checking</span>
+      <button id="sync-offline-btn" class="pill pill-accent hidden" title="Sync queued offline reports">
+        Sync Offline (<span id="offline-count">0</span>)
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: REAL-TIME MAP DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Defects</span>
+          <strong id="kpi-total" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Potholes</span>
+          <strong id="kpi-pothole" class="kpi-value text-red">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Cracks</span>
+          <strong id="kpi-crack" class="kpi-value text-amber">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Severe Alerts</span>
+          <strong id="kpi-severe" class="kpi-value text-red">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Road Health Index</span>
+          <strong id="kpi-health" class="kpi-value text-green">100 / 100</strong>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters">
+          <select id="filter-class" aria-label="Filter by class">
+            <option value="all">All Classes</option>
+            <option value="pothole">Potholes</option>
+            <option value="crack">Cracks</option>
+          </select>
+          <select id="filter-severity" aria-label="Filter by severity">
+            <option value="all">All Severities</option>
+            <option value="severe">Severe</option>
+            <option value="moderate">Moderate</option>
+            <option value="minor">Minor</option>
+          </select>
+          <label class="toggle-chip">
+            <input type="checkbox" id="toggle-zones" checked />
+            <span>Road Health Zones</span>
+          </label>
+        </div>
+        <div class="actions">
+          <a href="/api/reports/export/geojson" class="btn btn-secondary">Export GeoJSON</a>
+          <a href="/api/reports/export/csv" class="btn btn-secondary">Export CSV</a>
+        </div>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="map-wrap">
+          <div id="map"></div>
+          <div class="map-legend">
+            <span><i class="dot dot-minor"></i> Minor</span>
+            <span><i class="dot dot-moderate"></i> Moderate</span>
+            <span><i class="dot dot-severe"></i> Severe</span>
+          </div>
+        </div>
+
+        <aside class="feed-panel">
+          <div class="feed-header">
+            <h2>Live Incident Feed</h2>
+            <span id="feed-count" class="muted">0 shown</span>
+          </div>
+          <div id="reports-feed" class="feed-list">
+            <p class="empty-state">No detections yet. Start the Live Scanner or upload a road photo.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE PHONE CAMERA SCANNER -->
+    <section id="tab-scanner" class="tab-panel">
+      <div class="scanner-grid">
+        <div class="camera-card">
+          <div class="viewport-box">
+            <video id="cam-video" autoplay playsinline muted></video>
+            <canvas id="cam-overlay"></canvas>
+            <div class="hud-top">
+              <span id="hud-fps" class="hud-chip">FPS: 0.0</span>
+              <span id="hud-ms" class="hud-chip">Latency: -- ms</span>
+              <span id="hud-gps" class="hud-chip">GPS: Acquiring...</span>
+            </div>
+            <div id="hud-dedup" class="hud-bottom hidden"></div>
+          </div>
+
+          <div class="scanner-controls">
+            <button id="btn-start-cam" class="btn btn-primary">Start Live Camera</button>
+            <button id="btn-stop-cam" class="btn btn-danger hidden">Stop Camera</button>
+            <button id="btn-offline-snap" class="btn btn-secondary">Save Offline Snapshot</button>
+          </div>
+        </div>
+
+        <div class="scanner-sidebar">
+          <div class="panel-box">
+            <h3>Scanner Settings</h3>
+            <label class="control-row">
+              <span>Auto-Report with GPS</span>
+              <input type="checkbox" id="opt-auto-report" checked />
+            </label>
+            <label class="control-row">
+              <span>Blur Faces &amp; Plates (Privacy)</span>
+              <input type="checkbox" id="opt-blur" checked />
+            </label>
+            <label class="control-row">
+              <span>Simulate GPS Walk (Desktop Test)</span>
+              <input type="checkbox" id="opt-sim-gps" />
+            </label>
+            <label class="control-stack">
+              <span>Confidence Threshold: <strong id="conf-val">0.30</strong></span>
+              <input type="range" id="opt-conf" min="0.15" max="0.80" step="0.05" value="0.30" />
+            </label>
+          </div>
+
+          <div class="panel-box">
+            <h3>Live Session Log</h3>
+            <div id="scanner-log" class="session-log">
+              <p class="muted">Tap "Start Live Camera" on your phone while walking to stream frames at &ge;5 FPS.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STATIC IMAGE UPLOAD & /predict TESTER -->
+    <section id="tab-upload" class="tab-panel">
+      <div class="upload-grid">
+        <form id="upload-form" class="panel-box">
+          <h3>Upload Road Image (<code>POST /predict</code>)</h3>
+          <input type="file" id="upload-file" accept="image/*" required />
+          <div class="coord-row">
+            <label>Latitude <input type="number" step="any" id="upload-lat" placeholder="21.1458" /></label>
+            <label>Longitude <input type="number" step="any" id="upload-lon" placeholder="79.0882" /></label>
+          </div>
+          <label class="control-row">
+            <span>Publish detection to live map</span>
+            <input type="checkbox" id="upload-save" checked />
+          </label>
+          <label class="control-row">
+            <span>Blur faces &amp; license plates</span>
+            <input type="checkbox" id="upload-blur" checked />
+          </label>
+          <button type="submit" class="btn btn-primary" id="btn-predict">Run Segmentation</button>
+        </form>
+
+        <div class="panel-box result-box">
+          <h3>Predicted Segmentation Masks</h3>
+          <div id="upload-preview-wrap" class="preview-empty">
+            <p class="muted">Upload an image to view predicted pothole/crack masks, confidence, and severity.</p>
+          </div>
+          <pre id="upload-json" class="json-box hidden"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PIN INSPECTION MODAL -->
+  <div id="report-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button id="modal-close" class="modal-close" aria-label="Close">&times;</button>
+      <img id="modal-img" src="" alt="Detected road defect with mask" />
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
