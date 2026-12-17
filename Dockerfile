@@ -18,7 +18,7 @@ COPY scripts/ scripts/
 RUN mkdir -p data app/static/captures
 
 ENV PORT=7860 \
-    IMGSZ=416 \
+    IMGSZ=320 \
     MALLOC_ARENA_MAX=2 \
     OMP_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1

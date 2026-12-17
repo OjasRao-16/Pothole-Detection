@@ -1,7 +1,10 @@
 """FastAPI backend for RoadGuard AI — live segmentation, GPS deduplication, and map dashboard."""
 
+import asyncio
 import base64
 import json
+import os
+import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -168,7 +171,47 @@ async def _try_record_detection(
     dedup.register(report["id"], report["class_name"], latitude, longitude)
     stats = store.get_summary_stats()
     await hub.broadcast({"type": "report_created", "report": report, "stats": stats})
+
+    relay_url = os.getenv("RELAY_DASHBOARD_URL", "").rstrip("/")
+    if relay_url:
+        asyncio.create_task(
+            asyncio.to_thread(_relay_report_to_cloud, relay_url, report, annotated_bgr)
+        )
     return report, dedup_payload
+
+
+def _relay_report_to_cloud(relay_url: str, report: dict, annotated_bgr: np.ndarray) -> None:
+    """Forward a confirmed detection from a fast local/GPU runner to the public Render dashboard."""
+    try:
+        payload = json.dumps(
+            {
+                "items": [
+                    {
+                        "class_name": report["class_name"],
+                        "confidence": report["confidence"],
+                        "mask_area_pct": report["mask_area_pct"],
+                        "severity": report["severity"],
+                        "latitude": report["latitude"],
+                        "longitude": report["longitude"],
+                        "gps_accuracy": report["gps_accuracy"],
+                        "image_base64": encode_jpeg_base64(annotated_bgr, quality=82),
+                        "created_at": report["created_at"],
+                        "blur_privacy": False,
+                        "source": report.get("source", "live_camera"),
+                    }
+                ]
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            f"{relay_url}/api/reports/sync",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15):
+            pass
+    except Exception:
+        pass
 
 
 @app.get("/", include_in_schema=False)
@@ -259,6 +302,7 @@ class OfflineReportItem(BaseModel):
     image_base64: str
     created_at: str | None = None
     blur_privacy: bool = True
+    source: Literal["live_camera", "upload", "offline_sync"] = "offline_sync"
 
 
 class OfflineSyncRequest(BaseModel):
@@ -303,7 +347,7 @@ async def sync_offline_reports(payload: OfflineSyncRequest):
             latitude=item.latitude,
             longitude=item.longitude,
             gps_accuracy=item.gps_accuracy,
-            source="offline_sync",
+            source=item.source,
             created_at=item.created_at,
         )
         if report:
