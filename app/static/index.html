@@ -33,7 +33,11 @@
     </div>
 
     <nav class="nav-tabs desktop-nav" role="tablist" aria-label="Primary views">
-      <button class="tab-btn active" data-tab="dashboard">
+      <button class="tab-btn active" data-tab="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Overview</span>
+      </button>
+      <button class="tab-btn" data-tab="dashboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15m6-12v15"/></svg>
         <span>Map Dashboard</span>
       </button>
@@ -57,8 +61,86 @@
   </header>
 
   <main class="container">
+    <!-- TAB 0: SHADCN-INSPIRED LANDING OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="hero-card">
+        <div class="hero-badge">
+          <span class="hero-badge-dot"></span>
+          <span>YOLOv8s-seg &bull; 82.08% Mask mAP@50 &bull; Real-Time Mobile Telemetry</span>
+        </div>
+        <h2 class="hero-title">Real-time road defect intelligence from your mobile camera.</h2>
+        <p class="hero-desc">
+          Detect potholes and pavement cracks with pixel-level segmentation masks, score severity from mask coverage, suppress duplicate GPS pings, and stream geotagged alerts straight to a live municipal map.
+        </p>
+        <div class="hero-actions">
+          <button class="btn btn-shadcn-primary btn-lg" onclick="switchTab('scanner')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Launch Live Scanner
+          </button>
+          <button class="btn btn-shadcn-outline btn-lg" onclick="switchTab('dashboard')">
+            Open Map Dashboard
+          </button>
+          <a href="/docs" target="_blank" rel="noopener" class="btn btn-shadcn-ghost btn-lg">
+            API Docs (/docs) &rarr;
+          </a>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="hero-metric">
+            <span class="hero-metric-val">81.77%</span>
+            <span class="hero-metric-lbl">Pothole Mask mAP@50</span>
+          </div>
+          <div class="hero-metric">
+            <span class="hero-metric-val">82.40%</span>
+            <span class="hero-metric-lbl">Crack Mask mAP@50</span>
+          </div>
+          <div class="hero-metric">
+            <span class="hero-metric-val">9.88 FPS</span>
+            <span class="hero-metric-lbl">CPU Stream (67.1 FPS T4)</span>
+          </div>
+          <div class="hero-metric">
+            <span class="hero-metric-val" id="hero-live-count">0</span>
+            <span class="hero-metric-lbl">Live Defects Mapped</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card">
+          <span class="bento-kicker">01 &bull; Instance Segmentation</span>
+          <h3>Mask Polygons, Not Just Boxes</h3>
+          <p>Fine-tuned YOLOv8s-seg with Albumentations MotionBlur &amp; CLAHE outputs exact defect contours and computes mask area coverage.</p>
+        </article>
+        <article class="bento-card">
+          <span class="bento-kicker">02 &bull; Spatial-Temporal Dedup</span>
+          <h3>Zero Duplicate Pins</h3>
+          <p>Haversine GPS radius (10 m) and time cooldown (20 s–60 s) merge repeated video frames of the same pothole into one clean report.</p>
+        </article>
+        <article class="bento-card">
+          <span class="bento-kicker">03 &bull; Live WebSocket Map</span>
+          <h3>Sub-Second Dashboard Sync</h3>
+          <p>Confirmed detections broadcast over WebSockets to update pins, photos, and the 0–100 Road Health Index without page refreshes.</p>
+        </article>
+        <article class="bento-card">
+          <span class="bento-kicker">04 &bull; Field Resilience</span>
+          <h3>Offline Snapshot Queue</h3>
+          <p>Dead cellular zones queue geotagged frames locally in browser storage and automatically sync via batch API once signal returns.</p>
+        </article>
+        <article class="bento-card">
+          <span class="bento-kicker">05 &bull; Privacy Guard</span>
+          <h3>Auto Face &amp; Plate Blurring</h3>
+          <p>Haar-cascade privacy masking blurs faces and license plates in the upper frame before evidence photos are persisted.</p>
+        </article>
+        <article class="bento-card">
+          <span class="bento-kicker">06 &bull; GIS Interoperability</span>
+          <h3>REST /predict &amp; GeoJSON</h3>
+          <p>FastAPI Swagger endpoint for batch image inspection alongside one-click GeoJSON and CSV exports for road maintenance teams.</p>
+        </article>
+      </div>
+    </section>
+
     <!-- TAB 1: REAL-TIME MAP DASHBOARD -->
-    <section id="tab-dashboard" class="tab-panel active">
+    <section id="tab-dashboard" class="tab-panel">
       <div class="kpi-grid">
         <div class="kpi-card glass">
           <div class="kpi-head">
@@ -274,13 +356,17 @@
 
   <!-- STICKY MOBILE BOTTOM NAV -->
   <nav class="mobile-bottom-nav" role="tablist" aria-label="Mobile navigation">
-    <button class="tab-btn active" data-tab="dashboard">
+    <button class="tab-btn active" data-tab="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="tab-btn" data-tab="dashboard">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><path d="M9 3v15m6-12v15"/></svg>
       <span>Map</span>
     </button>
     <button class="tab-btn" data-tab="scanner">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-      <span>Live Scan</span>
+      <span>Scan</span>
     </button>
     <button class="tab-btn" data-tab="upload">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>

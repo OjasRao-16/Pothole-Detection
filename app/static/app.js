@@ -84,10 +84,14 @@ function switchTab(tabName) {
   document.querySelectorAll(".tab-panel").forEach((p) => {
     p.classList.toggle("active", p.id === `tab-${tabName}`);
   });
+  if (tabName && location.hash !== `#${tabName}`) {
+    history.replaceState(null, "", `#${tabName}`);
+  }
   if (tabName === "dashboard" && state.map) {
     setTimeout(() => state.map.invalidateSize(), 120);
   }
 }
+window.switchTab = switchTab;
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -115,6 +119,8 @@ document.querySelectorAll(".map-style-btn").forEach((btn) => {
 function renderKPIs(stats) {
   if (!stats) return;
   document.getElementById("kpi-total").textContent = stats.total ?? 0;
+  const heroCount = document.getElementById("hero-live-count");
+  if (heroCount) heroCount.textContent = stats.total ?? 0;
   document.getElementById("kpi-pothole").textContent = stats.pothole ?? 0;
   document.getElementById("kpi-crack").textContent = stats.crack ?? 0;
   document.getElementById("kpi-severe").textContent = stats.severe ?? 0;
@@ -650,3 +656,7 @@ initMap();
 checkHealth();
 connectDashboardWS();
 saveOfflineQueue(loadOfflineQueue());
+const initialTab = location.hash.replace("#", "");
+if (["overview", "dashboard", "scanner", "upload"].includes(initialTab)) {
+  switchTab(initialTab);
+}

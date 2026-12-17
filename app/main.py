@@ -63,6 +63,15 @@ class DashboardHub:
             self._clients.discard(client)
 
 
+    async def close_all(self) -> None:
+        for client in list(self._clients):
+            try:
+                await client.close()
+            except Exception:
+                pass
+        self._clients.clear()
+
+
 hub = DashboardHub()
 
 
@@ -71,6 +80,7 @@ async def lifespan(_: FastAPI):
     CAPTURES_DIR.mkdir(parents=True, exist_ok=True)
     dedup.seed(store.get_recent_for_dedup(limit=100))
     yield
+    await hub.close_all()
 
 
 app = FastAPI(
