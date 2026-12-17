@@ -334,6 +334,10 @@ select:focus, input[type="number"]:focus { border-color: var(--accent); }
 .dot-moderate { background: var(--amber); }
 .dot-severe { background: var(--danger); }
 
+.feed-panel, .panel-box, .camera-card, .map-wrap, .result-box {
+  min-width: 0;
+}
+
 .feed-panel, .panel-box, .camera-card {
   border-radius: var(--radius);
   padding: 16px;
@@ -479,12 +483,14 @@ select:focus, input[type="number"]:focus { border-color: var(--accent); }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 10px 0;
   font-size: 0.86rem;
   border-bottom: 1px solid var(--border);
 }
 
 .switch {
+  flex-shrink: 0;
   appearance: none;
   width: 42px;
   height: 24px;
