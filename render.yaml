@@ -10,7 +10,7 @@ services:
       - key: IMGSZ
         value: "320"
       - key: CONF_THRESHOLD
-        value: "0.30"
+        value: "0.45"
       - key: DEDUP_DISTANCE_METERS
         value: "10.0"
       - key: DEDUP_COOLDOWN_SECONDS

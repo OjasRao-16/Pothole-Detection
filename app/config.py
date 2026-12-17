@@ -28,7 +28,7 @@ class Settings:
         os.getenv("CAPTURES_DIR", str(BASE_DIR / "app" / "static" / "captures"))
     )
     imgsz: int = int(os.getenv("IMGSZ", "416"))
-    conf_threshold: float = float(os.getenv("CONF_THRESHOLD", "0.30"))
+    conf_threshold: float = float(os.getenv("CONF_THRESHOLD", "0.45"))
     dedup_distance_m: float = float(os.getenv("DEDUP_DISTANCE_METERS", "10.0"))
     dedup_cooldown_s: float = float(os.getenv("DEDUP_COOLDOWN_SECONDS", "20.0"))
     blur_privacy: bool = os.getenv("BLUR_PRIVACY", "true").lower() in {"1", "true", "yes"}

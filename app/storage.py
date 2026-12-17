@@ -153,6 +153,12 @@ class ReportStore:
             row = conn.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
         return dict(row) if row else None
 
+    def clear_reports(self) -> int:
+        with self._lock, closing(self._connect()) as conn:
+            cur = conn.execute("DELETE FROM reports")
+            conn.commit()
+            return cur.rowcount
+
     def get_summary_stats(self) -> dict:
         reports = self.list_reports(limit=2000)
         counts = {

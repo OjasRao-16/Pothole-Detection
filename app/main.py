@@ -384,6 +384,18 @@ async def patch_report_status(report_id: int, body: StatusUpdate):
     return {"report": updated, "stats": stats}
 
 
+@app.delete("/api/reports")
+async def delete_all_reports():
+    """Clear stored reports and reset deduplication memory before a fresh walk."""
+    deleted = store.clear_reports()
+    dedup.seed([])
+    for f in CAPTURES_DIR.glob("*.jpg"):
+        f.unlink(missing_ok=True)
+    stats = store.get_summary_stats()
+    await hub.broadcast({"type": "init", "reports": [], "stats": stats})
+    return {"deleted": deleted}
+
+
 @app.get("/api/reports/export/geojson")
 async def export_geojson():
     return JSONResponse(

@@ -371,8 +371,8 @@ function startGPS() {
 function activeCoords() {
   if (document.getElementById("opt-sim-gps").checked) {
     state.simStep += 1;
-    const lat = 21.1458 + state.simStep * 0.00012;
-    const lon = 79.0882 + state.simStep * 0.00008;
+    const lat = 21.1458 + state.simStep * 0.000012;
+    const lon = 79.0882 + state.simStep * 0.000008;
     document.getElementById("hud-gps").textContent = `GPS (Sim): ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
     updateWalkDistance(lat, lon);
     return { lat, lon, accuracy: 5 };

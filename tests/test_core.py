@@ -123,6 +123,10 @@ class TestReportStore(unittest.TestCase):
             csv_text = store.export_csv()
             self.assertIn("pothole", csv_text)
 
+            deleted = store.clear_reports()
+            self.assertEqual(deleted, 1)
+            self.assertEqual(store.get_summary_stats()["total"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
