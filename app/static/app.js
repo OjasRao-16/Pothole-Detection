@@ -2,16 +2,19 @@ const OFFLINE_KEY = "roadguard_offline_queue_v1";
 
 const MAP_TILES = {
   dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attr: "&copy; OpenStreetMap &copy; CARTO",
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attr: "&copy; OpenStreetMap contributors",
+    darkFilter: true,
   },
   street: {
     url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     attr: "&copy; OpenStreetMap contributors",
+    darkFilter: false,
   },
   satellite: {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attr: "Tiles &copy; Esri",
+    darkFilter: false,
   },
 };
 
@@ -99,9 +102,10 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 
 /* ---------------- MAP & LAYER SWITCHER ---------------- */
 function setMapStyle(styleKey) {
-  const cfg = MAP_TILES[styleKey] || MAP_TILES.dark;
+  const cfg = MAP_TILES[styleKey] || MAP_TILES.street;
   if (state.tileLayer) state.tileLayer.remove();
   state.tileLayer = L.tileLayer(cfg.url, { maxZoom: 19, attribution: cfg.attr }).addTo(state.map);
+  document.getElementById("map").classList.toggle("map-dark-filter", Boolean(cfg.darkFilter));
   document.querySelectorAll(".map-style-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.style === styleKey);
   });
