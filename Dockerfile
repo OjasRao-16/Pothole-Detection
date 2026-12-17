@@ -17,7 +17,11 @@ COPY scripts/ scripts/
 
 RUN mkdir -p data app/static/captures
 
-ENV PORT=7860
+ENV PORT=7860 \
+    IMGSZ=416 \
+    MALLOC_ARENA_MAX=2 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1
 EXPOSE 7860
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --workers 1"]

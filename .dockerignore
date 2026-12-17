@@ -1,0 +1,12 @@
+.git/
+venv/
+data/raw/
+data/processed/
+runs/
+notebooks/
+tests/
+__pycache__/
+*.pyc
+artifacts/training/best.onnx
+app/static/captures/
+data/reports.db*

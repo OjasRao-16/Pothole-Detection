@@ -7,6 +7,8 @@ services:
     envVars:
       - key: PORT
         value: "10000"
+      - key: IMGSZ
+        value: "416"
       - key: CONF_THRESHOLD
         value: "0.30"
       - key: DEDUP_DISTANCE_METERS
