@@ -321,6 +321,10 @@ async function checkHealth() {
     if (data.model_loaded) {
       el.className = "pill pill-ok";
       el.textContent = "Model: Ready";
+    } else if (!data.load_error) {
+      el.className = "pill pill-warn";
+      el.textContent = "Model: Warming up";
+      setTimeout(checkHealth, 2000);
     } else {
       el.className = "pill pill-err";
       el.textContent = "Model: Missing Weights";

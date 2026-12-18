@@ -38,6 +38,7 @@ detector = RoadDamageDetector(
     model_path=settings.model_path,
     imgsz=settings.imgsz,
     default_conf=settings.conf_threshold,
+    lazy=True,
 )
 
 
@@ -82,6 +83,7 @@ hub = DashboardHub()
 async def lifespan(_: FastAPI):
     CAPTURES_DIR.mkdir(parents=True, exist_ok=True)
     dedup.seed(store.get_recent_for_dedup(limit=100))
+    asyncio.create_task(asyncio.to_thread(detector.ensure_loaded))
     yield
     await hub.close_all()
 
@@ -249,7 +251,7 @@ async def predict(
     blur_privacy: bool = Form(default=settings.blur_privacy),
 ):
     """Run YOLOv8-seg pothole & crack segmentation on an uploaded image."""
-    if not detector.is_ready:
+    if not detector.ensure_loaded():
         raise HTTPException(
             status_code=503,
             detail=f"Model not loaded ({detector.load_error}). Train or place best.pt/best.onnx first.",
@@ -443,7 +445,7 @@ async def ws_detect(websocket: WebSocket):
             raw_msg = await websocket.receive_text()
             msg = json.loads(raw_msg)
 
-            if not detector.is_ready:
+            if not detector.ensure_loaded():
                 await websocket.send_text(
                     json.dumps({"error": f"Model not loaded: {detector.load_error}"})
                 )

@@ -88,14 +88,21 @@ class InferenceOutput:
 class RoadDamageDetector:
     """Thread-safe YOLOv8 segmentation runner for .pt or .onnx weights."""
 
-    def __init__(self, model_path: Path, imgsz: int = 640, default_conf: float = 0.30):
+    def __init__(
+        self,
+        model_path: Path,
+        imgsz: int = 640,
+        default_conf: float = 0.30,
+        lazy: bool = False,
+    ):
         self.model_path = Path(model_path)
         self.imgsz = imgsz
         self.default_conf = default_conf
         self._lock = Lock()
         self._model = None
         self.load_error: str | None = None
-        self._load()
+        if not lazy:
+            self._load()
 
     def _load(self) -> None:
         if not self.model_path.exists():
@@ -109,6 +116,14 @@ class RoadDamageDetector:
         except Exception as exc:
             self._model = None
             self.load_error = str(exc)
+
+    def ensure_loaded(self) -> bool:
+        if self._model is not None:
+            return True
+        with self._lock:
+            if self._model is None:
+                self._load()
+        return self._model is not None
 
     @property
     def is_ready(self) -> bool:
@@ -129,6 +144,7 @@ class RoadDamageDetector:
         include_polygons: bool = True,
         render_overlay: bool = True,
     ) -> InferenceOutput:
+        self.ensure_loaded()
         if not self.is_ready:
             raise RuntimeError(self.load_error or "Segmentation model is not loaded")
 
