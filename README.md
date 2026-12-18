@@ -30,12 +30,10 @@ An end-to-end **Computer Vision & Deep Learning** project that detects and segme
 ## System Architecture
 
 ```mermaid
-flowchart TD
-    A["Mobile Camera & GPS / Image Upload"] -->|"Live frames or POST /predict"| B["YOLOv8s-seg Segmentation Engine"]
-    B --> C["Polygon Masks + Area % Severity"]
-    C --> D["GPS Duplicate Check (10m / 20s) + Privacy Blur"]
-    D -->|"Unique Defect"| E[("Saved Reports & Masked Captures")]
-    E -->|"Real-Time Map Sync"| F["Leaflet Map Dashboard & Road Health Zones"]
+flowchart LR
+    A["Mobile Camera / Image"] -->|"Frames or /predict"| B["YOLOv8s-seg Masks & Severity"]
+    B -->|"GPS Dedup + Blur"| C[("SQLite + Captures")]
+    C -->|"Live WebSocket"| D["Leaflet Map & Road Health"]
 ```
 
 ---
