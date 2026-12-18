@@ -60,7 +60,7 @@ def main():
     args = parser.parse_args()
 
     if args.epochs < 50 and not args.allow_short:
-        raise ValueError("Assignment requires at least 50 epochs. Pass --allow-short only for smoke tests.")
+        raise ValueError("Training requires at least 50 epochs for convergence. Pass --allow-short only for smoke tests.")
 
     run_dir = args.project.resolve() / args.name
     resolved_yaml = resolve_data_yaml(args.data, run_dir)
