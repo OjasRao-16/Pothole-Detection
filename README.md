@@ -2,7 +2,7 @@
 
 [![Live App](https://img.shields.io/badge/Live%20Demo-Render-38bdf8?style=flat-square)](https://roadguard-ai-fynd.onrender.com)
 [![Demo Video](https://img.shields.io/badge/Demo%20Video-3%20Min%20Walkthrough-f43f5e?style=flat-square)](https://drive.google.com/file/d/1OZUyrFERcgj8BPnpsy94T1RAMhx5rktl/view?usp=sharing)
-[![CI](https://github.com/OjasRao-16/Pothole-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/OjasRao-16/Pothole-Detection/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/OjasRao-16/Pothole-Detection/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/OjasRao-16/Pothole-Detection/actions/workflows/ci.yml)
 [![Model](https://img.shields.io/badge/Model-YOLOv8s--seg%20(82.08%25%20mAP%4050)-818cf8?style=flat-square)](artifacts/training/training_report.md)
 [![Dataset License](https://img.shields.io/badge/Data-CC%20BY%204.0-f59e0b?style=flat-square)](#1-dataset-curation--leakage-free-splitting)
 
